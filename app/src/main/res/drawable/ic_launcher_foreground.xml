@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Chronos Vault Shield Fill (inside 66dp safe zone: x=28..80, y=24..84) -->
+    <path android:pathData="M54,24 L78,32.5 L78,54 C78,68 67,77.5 54,83.5 C41,77.5 30,68 30,54 L30,32.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#292563EB"
+                android:endX="78"
+                android:endY="83.5"
+                android:startColor="#3B0EA5A4"
+                android:startX="30"
+                android:startY="24"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Shield Outline (Secure Teal -> Sapphire) -->
+    <path
+        android:pathData="M54,24 L78,32.5 L78,54 C78,68 67,77.5 54,83.5 C41,77.5 30,68 30,54 L30,32.5 Z"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.2">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endColor="#38BDF8"
+                android:endX="78"
+                android:endY="83.5"
+                android:startColor="#2DD4BF"
+                android:startX="30"
+                android:startY="24"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- History / Chronos Arc (Amber accent representing password history timeline) -->
+    <path
+        android:pathData="M61.5,41.2 A14.5,14.5 0 1,1 40.2,57.8"
+        android:strokeColor="#F59E0B"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+
+    <!-- Arrowhead on History Arc -->
+    <path
+        android:pathData="M57.2,39.8 L62.0,41.0 L61.2,45.8"
+        android:strokeColor="#F59E0B"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.8" />
+
+    <!-- Central Keyhole Circle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,51.5 m-4.5,0 a4.5,4.5 0,1 1,9 0 a4.5,4.5 0,1 1,-9 0" />
+
+    <!-- Central Keyhole Stem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51.8,54.5 L56.2,54.5 L57.4,63.2 L50.6,63.2 Z" />
+</vector>
