@@ -77,6 +77,6 @@ interface PasswordHistoryDao {
 /** Tekrarlanan şifre sonucu için veri sınıfı */
 data class ReusedPasswordResult(
     val password_hash: String,
-    val platform_ids: String,
+    val platform_ids: String?,
     val usage_count: Int
 )

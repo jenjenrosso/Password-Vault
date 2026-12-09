@@ -19,7 +19,7 @@ material3 = "1.3.1"
 material3Adaptive = "1.1.0"
 
 # Room
-room = "2.6.1"
+room = "2.7.1"
 
 # Hilt
 hilt = "2.54"
@@ -37,7 +37,7 @@ workManager = "2.10.0"
 hiltWork = "1.2.0"
 
 # Biometric
-biometric = "1.4.0-alpha02"
+biometric = "1.1.0"
 
 # Coroutines
 coroutines = "1.10.1"
@@ -117,7 +117,7 @@ datastore-preferences = { group = "androidx.datastore", name = "datastore-prefer
 work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 
 # Biometric
-biometric-ktx = { group = "androidx.biometric", name = "biometric-ktx", version.ref = "biometric" }
+biometric-ktx = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
