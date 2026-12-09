@@ -160,6 +160,7 @@ fun AuthScreen(
                 if (uiState.rootStatus.isRooted || uiState.isDebugBuild) {
                     SecurityEnvironmentBanner(
                         isRooted = uiState.rootStatus.isRooted,
+                        threats = uiState.rootStatus.threats,
                         isDebug = uiState.isDebugBuild
                     )
                     Spacer(Modifier.height(12.dp))
@@ -257,17 +258,24 @@ fun AuthScreen(
 @Composable
 private fun SecurityEnvironmentBanner(
     isRooted: Boolean,
+    threats: List<String>,
     isDebug: Boolean
 ) {
+    val containerColor = if (isRooted) Color(0xFFF59E0B).copy(alpha = 0.16f) else Color(0xFF38BDF8).copy(alpha = 0.12f)
+    val borderColor = if (isRooted) Color(0xFFF59E0B).copy(alpha = 0.45f) else Color(0xFF38BDF8).copy(alpha = 0.35f)
+    val iconColor = if (isRooted) Color(0xFFFBBF24) else Color(0xFF38BDF8)
+    val textColor = if (isRooted) Color(0xFFFEF3C7) else Color(0xFFE0F2FE)
+
     val message = when {
-        isRooted && isDebug -> "Root ve Debug ortamı tespit edildi. Hassas veriler risk altında olabilir."
-        isRooted -> "Cihazda Root erişimi tespit edildi. Dikkatli kullanın."
-        else -> "Geliştirme (Debug) sürümü çalışıyor."
+        isRooted && isDebug -> "Root tespit edildi (${threats.joinToString(", ")}) • Debug sürümü."
+        isRooted -> "Cihazda Root erişimi tespit edildi (${threats.joinToString(", ")})."
+        else -> "Test (Debug) sürümü çalışıyor. Günlük kullanım için Release APK önerilir."
     }
+
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFF59E0B).copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f)),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -277,13 +285,13 @@ private fun SecurityEnvironmentBanner(
             Icon(
                 imageVector = Icons.Filled.Warning,
                 contentDescription = null,
-                tint = Color(0xFFFBBF24),
+                tint = iconColor,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = message,
-                style = MaterialTheme.typography.labelMedium.copy(color = Color(0xFFFEF3C7))
+                style = MaterialTheme.typography.labelMedium.copy(color = textColor)
             )
         }
     }

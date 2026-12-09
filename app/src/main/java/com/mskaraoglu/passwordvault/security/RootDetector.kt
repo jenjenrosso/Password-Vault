@@ -1,18 +1,20 @@
 package com.mskaraoglu.passwordvault.security
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.Build
-import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Root tespiti ve debug modu kontrolü.
- * Güvenlik ihlali durumunda kullanıcıyı uyarır.
  *
- * Uygulama root'lu cihazda çalışmaya devam eder (UX için),
- * ancak kullanıcı açıkça uyarılır.
+ * False-positive (yanlış alarm) önlemek için:
+ * - Yalnızca gerçek `su` binary dosyaları, bilinen root yönetim paketleri,
+ *   `test-keys` build etiketi ve `/proc/mounts` üzerinden tam mount noktası eşleşmesiyle
+ *   `/system` / `/vendor` bölümlerinin `rw` bağlanması denetlenir.
  */
 @Singleton
 class RootDetector @Inject constructor(
@@ -20,7 +22,6 @@ class RootDetector @Inject constructor(
 ) {
 
     companion object {
-        private const val TAG = "RootDetector"
         private val ROOT_PATHS = arrayOf(
             "/system/app/Superuser.apk",
             "/sbin/su",
@@ -33,6 +34,7 @@ class RootDetector @Inject constructor(
             "/data/local/su",
             "/su/bin/su"
         )
+
         private val DANGEROUS_PACKAGES = arrayOf(
             "com.noshufou.android.su",
             "com.thirdparty.superuser",
@@ -40,21 +42,46 @@ class RootDetector @Inject constructor(
             "com.koushikdutta.superuser",
             "com.zachspong.temprootremovejb",
             "com.ramdroid.appquarantine",
-            "com.topjohnwu.magisk"
+            "com.topjohnwu.magisk",
+            "me.weishu.kernelsu"
         )
+
+        private val IMMUTABLE_SYSTEM_MOUNTS = setOf(
+            "/system",
+            "/system/bin",
+            "/system/xbin",
+            "/vendor",
+            "/vendor/bin"
+        )
+
+        /**
+         * `/proc/mounts` satırlarını tam sütun bazlı ayrıştırır.
+         * Format: `<device> <mount_point> <fs_type> <options> <dump> <pass>`
+         * Böylece `/data/system` veya `tmpfs /etc (rw)` gibi normal Android satırları
+         * yanlışlıkla root olarak işaretlenmez.
+         */
+        internal fun hasWritableSystemMount(procMountsLines: Sequence<String>): Boolean {
+            return procMountsLines.any { rawLine ->
+                val parts = rawLine.trim().split(Regex("\\s+"))
+                if (parts.size < 4) return@any false
+                val mountPoint = parts[1]
+                val fsType = parts[2]
+                val options = parts[3].split(",")
+
+                mountPoint in IMMUTABLE_SYSTEM_MOUNTS &&
+                    fsType != "tmpfs" &&
+                    options.contains("rw")
+            }
+        }
     }
 
-    /**
-     * Root tespiti yapar.
-     * @return RootStatus nesnesi – tespit edilen tehditleri içerir.
-     */
     fun detectRoot(): RootStatus {
         val threats = mutableListOf<String>()
 
         if (checkSuBinaries()) threats.add("SU binary dosyası bulundu")
-        if (checkDangerousPackages()) threats.add("Root uygulaması yüklü")
-        if (checkBuildTags()) threats.add("Test-keys build tespit edildi")
-        if (checkRWPaths()) threats.add("Sistem dizini yazılabilir durumda")
+        if (checkDangerousPackages()) threats.add("Root yönetim uygulaması yüklü")
+        if (checkBuildTags()) threats.add("Test-keys sistem yazılımı tespit edildi")
+        if (checkRWSystemMounts()) threats.add("Sistem bölümü yazılabilir (rw) durumda")
 
         return RootStatus(
             isRooted = threats.isNotEmpty(),
@@ -62,38 +89,31 @@ class RootDetector @Inject constructor(
         )
     }
 
-    /**
-     * Debug modunu kontrol eder.
-     */
     fun isDebugBuild(): Boolean {
         return try {
-            val appInfo = context.packageManager.getApplicationInfo(
-                context.packageName, 0
-            )
-            (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            val appInfo = context.packageManager.getApplicationInfo(context.packageName, 0)
+            (appInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         } catch (e: Exception) {
             false
         }
     }
 
-    /**
-     * Emülatörde çalışıp çalışmadığını kontrol eder.
-     */
     fun isEmulator(): Boolean {
         return (Build.FINGERPRINT.startsWith("generic")
-                || Build.FINGERPRINT.startsWith("unknown")
-                || Build.MODEL.contains("google_sdk")
-                || Build.MODEL.contains("Emulator")
-                || Build.MODEL.contains("Android SDK built for x86")
-                || Build.MANUFACTURER.contains("Genymotion")
-                || (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
-                || "google_sdk" == Build.PRODUCT)
+            || Build.FINGERPRINT.startsWith("unknown")
+            || Build.MODEL.contains("google_sdk")
+            || Build.MODEL.contains("Emulator")
+            || Build.MODEL.contains("Android SDK built for x86")
+            || Build.MANUFACTURER.contains("Genymotion")
+            || (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
+            || "google_sdk" == Build.PRODUCT)
     }
 
     private fun checkSuBinaries(): Boolean {
         return ROOT_PATHS.any { path ->
             try {
-                java.io.File(path).exists()
+                val file = File(path)
+                file.exists() && file.isFile
             } catch (e: Exception) {
                 false
             }
@@ -116,27 +136,13 @@ class RootDetector @Inject constructor(
         return buildTags != null && buildTags.contains("test-keys")
     }
 
-    private fun checkRWPaths(): Boolean {
-        val paths = arrayOf("/system", "/system/bin", "/system/sbin", "/system/xbin",
-            "/vendor/bin", "/sbin", "/etc")
-        return paths.any { path ->
-            try {
-                val process = Runtime.getRuntime().exec("mount")
-                val inputStream = process.inputStream
-                val reader = inputStream.bufferedReader()
-                var line: String?
-                var found = false
-                while (reader.readLine().also { line = it } != null) {
-                    if (line!!.contains(path) && line!!.contains("rw")) {
-                        found = true
-                        break
-                    }
-                }
-                reader.close()
-                found
-            } catch (e: Exception) {
-                false
-            }
+    private fun checkRWSystemMounts(): Boolean {
+        return try {
+            val mountsFile = File("/proc/mounts")
+            if (!mountsFile.canRead()) return false
+            mountsFile.useLines { lines -> hasWritableSystemMount(lines) }
+        } catch (e: Exception) {
+            false
         }
     }
 }
