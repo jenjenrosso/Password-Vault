@@ -54,3 +54,27 @@ Password Vault is a modern, **100% offline** Android password manager built with
    ```bash
    ./gradlew testDebugUnitTest
    ```
+
+---
+
+## Fixed Release Signing (Seamless In-Place Upgrades)
+
+To ensure every new APK updates seamlessly over the previous installation without losing saved passwords, configure a single fixed release keystore (`release.jks`) once:
+
+1. **Generate `release.jks` once** (keep a safe offline backup of this file!):
+   ```bash
+   keytool -genkey -v -keystore release.jks -alias passwordvault -keyalg RSA -keysize 4096 -validity 10000
+   ```
+2. **Convert `release.jks` to Base64** (PowerShell):
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks")) | Set-Clipboard
+   ```
+3. **Add 4 GitHub Repository Secrets** (`Settings → Secrets and variables → Actions → New repository secret`):
+   - `KEYSTORE_BASE64` — Base64 output from step 2
+   - `KEYSTORE_PASSWORD` — Keystore password
+   - `KEY_ALIAS` — `passwordvault`
+   - `KEY_PASSWORD` — Key password
+4. **For local signed builds in Android Studio:** Copy `keystore.properties.example` to `keystore.properties` and place `release.jks` in the project root (both are git-ignored).
+
+Once configured, every push to `main` automatically builds a signed Release APK & Google Play AAB with an incrementing `versionCode`, and pushing a tag like `v1.1.0` automatically publishes a GitHub Release.
+

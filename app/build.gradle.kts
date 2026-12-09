@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -7,6 +9,36 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// ── Release Signing Configuration (GitHub Actions env veya yerel keystore.properties) ──
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+val signingStoreFilePath: String? =
+    System.getenv("SIGNING_KEYSTORE_PATH") ?: keystoreProperties.getProperty("storeFile")
+val signingStorePassword: String? =
+    System.getenv("SIGNING_STORE_PASSWORD") ?: keystoreProperties.getProperty("storePassword")
+val signingKeyAlias: String? =
+    System.getenv("SIGNING_KEY_ALIAS") ?: keystoreProperties.getProperty("keyAlias")
+val signingKeyPassword: String? =
+    System.getenv("SIGNING_KEY_PASSWORD") ?: keystoreProperties.getProperty("keyPassword")
+
+val resolvedKeystoreFile = signingStoreFilePath
+    ?.takeIf { it.isNotBlank() }
+    ?.let { path ->
+        val direct = file(path)
+        if (direct.exists()) direct else rootProject.file(path)
+    }
+
+val hasReleaseSigning = resolvedKeystoreFile != null &&
+    resolvedKeystoreFile.exists() &&
+    !signingStorePassword.isNullOrBlank() &&
+    !signingKeyAlias.isNullOrBlank() &&
+    !signingKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.mskaraoglu.passwordvault"
     compileSdk = 35
@@ -15,8 +47,12 @@ android {
         applicationId = "com.mskaraoglu.passwordvault"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()
+            ?: (project.findProperty("versionCode") as? String)?.toIntOrNull()
+            ?: 1
+        versionName = System.getenv("APP_VERSION_NAME")
+            ?: (project.findProperty("versionName") as? String)
+            ?: "1.0.0"
 
         testInstrumentationRunner = "com.mskaraoglu.passwordvault.HiltTestRunner"
         vectorDrawables {
@@ -26,6 +62,20 @@ android {
         // SQLCipher native library configuration
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = resolvedKeystoreFile
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
         }
     }
 
@@ -39,6 +89,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
